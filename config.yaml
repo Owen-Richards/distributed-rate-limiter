@@ -1,0 +1,54 @@
+# Distributed Rate Limiter Configuration
+
+server:
+  grpc_addr: ":50051"
+  http_addr: ":8080"
+
+redis:
+  addr: "localhost:6379"
+  password: ""
+  db: 0
+  pool_size: 100
+  min_idle_conns: 10
+  dial_timeout: 5s
+  read_timeout: 3s
+  write_timeout: 3s
+
+limits:
+  algorithm: "token_bucket"  # token_bucket, sliding_window_log, sliding_window_counter, fixed_window
+  default:
+    rate: 100
+    window: 1s
+    burst_size: 10
+    key_prefix: "ratelimit:"
+  per_key:
+    # Custom limits for specific keys
+    "api:premium":
+      rate: 1000
+      window: 1s
+      burst_size: 100
+    "api:standard":
+      rate: 100
+      window: 1s
+      burst_size: 10
+
+metrics:
+  enabled: true
+  path: "/metrics"
+
+rules:
+  # Custom rate limiting rules
+  - name: "premium-users"
+    pattern: "user:premium:*"
+    algorithm: "token_bucket"
+    config:
+      rate: 1000
+      window: 1s
+      burst_size: 100
+
+  - name: "api-endpoints"
+    pattern: "api:*"
+    algorithm: "sliding_window_counter"
+    config:
+      rate: 500
+      window: 1s

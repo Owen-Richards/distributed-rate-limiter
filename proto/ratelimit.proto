@@ -1,0 +1,116 @@
+syntax = "proto3";
+
+package ratelimit;
+
+option go_package = "github.com/Owen-Richards/distributed-rate-limiter/proto";
+
+// RateLimitService provides rate limiting operations.
+service RateLimitService {
+  // Allow checks if a request should be allowed.
+  rpc Allow(AllowRequest) returns (AllowResponse);
+
+  // AllowN checks if multiple requests should be allowed.
+  rpc AllowN(AllowNRequest) returns (AllowResponse);
+
+  // Reset resets the rate limit for a key.
+  rpc Reset(ResetRequest) returns (ResetResponse);
+
+  // GetStatus gets the current rate limit status for a key.
+  rpc GetStatus(GetStatusRequest) returns (GetStatusResponse);
+
+  // Health checks if the service is healthy.
+  rpc Health(HealthRequest) returns (HealthResponse);
+}
+
+// AllowRequest is the request for the Allow RPC.
+message AllowRequest {
+  // The key to check rate limit for.
+  string key = 1;
+
+  // Optional override for the rate limit.
+  optional int64 limit = 2;
+
+  // Optional override for the window in milliseconds.
+  optional int64 window_ms = 3;
+
+  // Optional algorithm override.
+  optional string algorithm = 4;
+}
+
+// AllowNRequest is the request for the AllowN RPC.
+message AllowNRequest {
+  // The key to check rate limit for.
+  string key = 1;
+
+  // The number of requests to allow.
+  int64 count = 2;
+
+  // Optional override for the rate limit.
+  optional int64 limit = 3;
+
+  // Optional override for the window in milliseconds.
+  optional int64 window_ms = 4;
+
+  // Optional algorithm override.
+  optional string algorithm = 5;
+}
+
+// AllowResponse is the response for the Allow and AllowN RPCs.
+message AllowResponse {
+  // Whether the request was allowed.
+  bool allowed = 1;
+
+  // The number of requests remaining.
+  int64 remaining = 2;
+
+  // The maximum number of requests allowed.
+  int64 limit = 3;
+
+  // When the rate limit window resets (Unix timestamp in milliseconds).
+  int64 reset_at_ms = 4;
+
+  // How long to wait before retrying (milliseconds), if not allowed.
+  int64 retry_after_ms = 5;
+}
+
+// ResetRequest is the request for the Reset RPC.
+message ResetRequest {
+  // The key to reset.
+  string key = 1;
+}
+
+// ResetResponse is the response for the Reset RPC.
+message ResetResponse {
+  // Whether the reset was successful.
+  bool success = 1;
+}
+
+// GetStatusRequest is the request for the GetStatus RPC.
+message GetStatusRequest {
+  // The key to get status for.
+  string key = 1;
+}
+
+// GetStatusResponse is the response for the GetStatus RPC.
+message GetStatusResponse {
+  // The number of requests remaining.
+  int64 remaining = 1;
+
+  // The maximum number of requests allowed.
+  int64 limit = 2;
+
+  // When the rate limit window resets (Unix timestamp in milliseconds).
+  int64 reset_at_ms = 3;
+}
+
+// HealthRequest is the request for the Health RPC.
+message HealthRequest {}
+
+// HealthResponse is the response for the Health RPC.
+message HealthResponse {
+  // Whether the service is healthy.
+  bool healthy = 1;
+
+  // Status message.
+  string message = 2;
+}

@@ -1,0 +1,19 @@
+apiVersion: v2
+name: distributed-rate-limiter
+description: A high-performance distributed rate limiter with Redis backend
+type: application
+version: 0.1.0
+appVersion: "1.0.0"
+keywords:
+  - rate-limiter
+  - redis
+  - grpc
+  - distributed-systems
+maintainers:
+  - name: Owen Richards
+    email: owen@example.com
+dependencies:
+  - name: redis
+    version: "18.x.x"
+    repository: "https://charts.bitnami.com/bitnami"
+    condition: redis.enabled
