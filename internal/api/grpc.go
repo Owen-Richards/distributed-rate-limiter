@@ -37,7 +37,7 @@ func (s *GRPCServer) Allow(ctx context.Context, req *pb.AllowRequest) (*pb.Allow
 	duration := time.Since(start)
 
 	if s.metrics != nil {
-		s.metrics.RecordRequest(req.Key, result != nil && result.Allowed, duration)
+		s.metrics.RecordRequest(ruleName(s.limiter, req.Key), result != nil && result.Allowed, duration)
 	}
 
 	if err != nil {
@@ -67,7 +67,7 @@ func (s *GRPCServer) AllowN(ctx context.Context, req *pb.AllowNRequest) (*pb.All
 	duration := time.Since(start)
 
 	if s.metrics != nil {
-		s.metrics.RecordRequest(req.Key, result != nil && result.Allowed, duration)
+		s.metrics.RecordRequest(ruleName(s.limiter, req.Key), result != nil && result.Allowed, duration)
 	}
 
 	if err != nil {

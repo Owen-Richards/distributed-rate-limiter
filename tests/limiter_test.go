@@ -266,7 +266,7 @@ func TestConcurrency(t *testing.T) {
 
 	cfg := limiter.Config{
 		Rate:      100,
-		Window:    time.Second,
+		Window:    time.Hour, // Slow enough that no token is refilled during the test
 		BurstSize: 100,
 		KeyPrefix: "test:",
 	}
@@ -297,9 +297,7 @@ func TestConcurrency(t *testing.T) {
 
 	wg.Wait()
 
-	// Should allow approximately 100 requests (burst size)
-	assert.LessOrEqual(t, allowed, int64(100), "should not exceed burst size")
-	assert.Greater(t, allowed, int64(0), "should allow some requests")
+	assert.Equal(t, int64(100), allowed, "should allow exactly the burst size")
 }
 
 func TestRemainingCount(t *testing.T) {

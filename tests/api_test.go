@@ -224,5 +224,4 @@ func TestMetrics(t *testing.T) {
 	// Record some requests
 	metrics.RecordRequest("test-key", true, 100*time.Microsecond)
 	metrics.RecordRequest("test-key", false, 200*time.Microsecond)
-	metrics.SetRemaining("test-key", 5)
 }

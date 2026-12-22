@@ -2,6 +2,7 @@ package api
 
 import (
 	"encoding/json"
+	"math"
 	"net/http"
 	"strconv"
 	"time"
@@ -139,7 +140,7 @@ func (s *HTTPServer) checkRateLimit(w http.ResponseWriter, r *http.Request, key 
 	duration := time.Since(start)
 
 	if s.metrics != nil {
-		s.metrics.RecordRequest(key, result != nil && result.Allowed, duration)
+		s.metrics.RecordRequest(ruleName(s.limiter, key), result != nil && result.Allowed, duration)
 	}
 
 	if err != nil {
@@ -155,17 +156,18 @@ func (s *HTTPServer) checkRateLimit(w http.ResponseWriter, r *http.Request, key 
 		RetryAfterMs: result.RetryAfter.Milliseconds(),
 	}
 
-	// Set rate limit headers
+	// Headers must be set before WriteHeader
+	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("X-RateLimit-Limit", strconv.FormatInt(result.Limit, 10))
 	w.Header().Set("X-RateLimit-Remaining", strconv.FormatInt(result.Remaining, 10))
 	w.Header().Set("X-RateLimit-Reset", strconv.FormatInt(result.ResetAt.Unix(), 10))
 
 	if !result.Allowed {
-		w.Header().Set("Retry-After", strconv.FormatInt(int64(result.RetryAfter.Seconds()), 10))
+		// Round up: a truncated "0" would tell clients to retry immediately.
+		w.Header().Set("Retry-After", strconv.FormatInt(int64(math.Ceil(result.RetryAfter.Seconds())), 10))
 		w.WriteHeader(http.StatusTooManyRequests)
 	}
 
-	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(resp)
 }
 
