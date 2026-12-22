@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/Owen-Richards/distributed-rate-limiter/internal/limiter"
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/promauto"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
@@ -16,7 +17,6 @@ type Metrics struct {
 	requestDuration *prometheus.HistogramVec
 	allowedTotal    *prometheus.CounterVec
 	rejectedTotal   *prometheus.CounterVec
-	remainingGauge  *prometheus.GaugeVec
 }
 
 // NewMetrics creates a new Metrics instance.
@@ -37,7 +37,7 @@ func NewMetrics(namespace string) *Metrics {
 				Name:      "requests_total",
 				Help:      "Total number of rate limit requests",
 			},
-			[]string{"key", "allowed"},
+			[]string{"rule", "allowed"},
 		),
 		requestDuration: factory.NewHistogramVec(
 			prometheus.HistogramOpts{
@@ -46,7 +46,7 @@ func NewMetrics(namespace string) *Metrics {
 				Help:      "Histogram of rate limit request durations",
 				Buckets:   []float64{.0001, .0005, .001, .005, .01, .025, .05, .1, .25, .5, 1},
 			},
-			[]string{"key"},
+			[]string{"rule"},
 		),
 		allowedTotal: factory.NewCounterVec(
 			prometheus.CounterOpts{
@@ -54,7 +54,7 @@ func NewMetrics(namespace string) *Metrics {
 				Name:      "allowed_total",
 				Help:      "Total number of allowed requests",
 			},
-			[]string{"key"},
+			[]string{"rule"},
 		),
 		rejectedTotal: factory.NewCounterVec(
 			prometheus.CounterOpts{
@@ -62,15 +62,7 @@ func NewMetrics(namespace string) *Metrics {
 				Name:      "rejected_total",
 				Help:      "Total number of rejected requests",
 			},
-			[]string{"key"},
-		),
-		remainingGauge: factory.NewGaugeVec(
-			prometheus.GaugeOpts{
-				Namespace: namespace,
-				Name:      "remaining",
-				Help:      "Current remaining requests in rate limit window",
-			},
-			[]string{"key"},
+			[]string{"rule"},
 		),
 	}
 
@@ -82,21 +74,25 @@ func (m *Metrics) Handler() http.Handler {
 	return promhttp.HandlerFor(m.registry, promhttp.HandlerOpts{})
 }
 
-// RecordRequest records a rate limit request.
-func (m *Metrics) RecordRequest(key string, allowed bool, duration time.Duration) {
+// ruleName returns the label for a key's requests. Keys come from callers and are
+// unbounded, so labelling by key would create a new time series for each one.
+func ruleName(l limiter.RateLimiter, key string) string {
+	if r, ok := l.(interface{ RuleName(string) string }); ok {
+		return r.RuleName(key)
+	}
+	return limiter.DefaultRule
+}
+
+// RecordRequest records a rate limit request against the rule that handled it.
+func (m *Metrics) RecordRequest(rule string, allowed bool, duration time.Duration) {
 	allowedStr := "false"
 	if allowed {
 		allowedStr = "true"
-		m.allowedTotal.WithLabelValues(key).Inc()
+		m.allowedTotal.WithLabelValues(rule).Inc()
 	} else {
-		m.rejectedTotal.WithLabelValues(key).Inc()
+		m.rejectedTotal.WithLabelValues(rule).Inc()
 	}
 
-	m.requestsTotal.WithLabelValues(key, allowedStr).Inc()
-	m.requestDuration.WithLabelValues(key).Observe(duration.Seconds())
-}
-
-// SetRemaining sets the remaining gauge for a key.
-func (m *Metrics) SetRemaining(key string, remaining int64) {
-	m.remainingGauge.WithLabelValues(key).Set(float64(remaining))
+	m.requestsTotal.WithLabelValues(rule, allowedStr).Inc()
+	m.requestDuration.WithLabelValues(rule).Observe(duration.Seconds())
 }

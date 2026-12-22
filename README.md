@@ -181,9 +181,10 @@ These are single runs on a machine that was also doing other work. They leave ou
 
 ## Limitations
 
-- `per_key` and `rules` in `config.yaml` are parsed but not applied yet. Every key uses the default limit.
+- Rules are read once at startup, so changing a limit needs a restart.
+- Rules are checked one by one for each request, which suits tens of rules rather than thousands.
 - If Redis is unreachable at startup, the server falls back to in-memory storage, and limits then apply per process.
-- Metrics are labelled by key, which would create too many series with a large key space.
+- Servers use their own clocks, so instances that share limits need synchronized time.
 - The Helm chart has not been tested on a live cluster.
 
 ## Installation
@@ -395,11 +396,12 @@ helm install rate-limiter ./deployments/kubernetes -f custom-values.yaml
 
 The service exposes Prometheus metrics at `/metrics`:
 
-- `ratelimiter_requests_total` - Total requests by key and allowed status
+- `ratelimiter_requests_total` - Total requests by rule and allowed status
 - `ratelimiter_request_duration_seconds` - Request latency histogram
 - `ratelimiter_allowed_total` - Total allowed requests
 - `ratelimiter_rejected_total` - Total rejected requests
-- `ratelimiter_remaining` - Current remaining requests gauge
+
+Metrics are labelled by rule, not by key. Keys come from callers, so one time series per key would grow without limit.
 
 Example Prometheus queries:
 
@@ -455,6 +457,30 @@ docker run -p 8080:8080 -p 50051:50051 \
 ### Configuration File
 
 See `config.yaml` for full configuration options.
+
+### Limits per Key and Pattern
+
+The server picks one limit for each key, in this order:
+
+1. An exact match in `limits.per_key`
+2. The first entry in `rules` whose `pattern` matches
+3. `limits.default`
+
+```yaml
+limits:
+  algorithm: token_bucket
+  default: { rate: 100, window: 1s, burst_size: 10 }
+  per_key:
+    "api:premium": { rate: 1000, window: 1s, burst_size: 100 }
+
+rules:
+  - name: api-endpoints
+    pattern: "api:*"
+    algorithm: sliding_window_counter
+    config: { rate: 500, window: 1s }
+```
+
+In a pattern, `*` matches any run of characters, including `/` and `:`. Each matching key gets its own counter, so a rule sets the size of the limit and does not pool keys together. A limit without a `window` uses the default one, and a rule without an `algorithm` uses `limits.algorithm`. The server refuses to start if a rule is invalid.
 
 ## Running Benchmarks
 

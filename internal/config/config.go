@@ -114,24 +114,13 @@ func (c *Config) Validate() error {
 		return fmt.Errorf("at least one server address must be configured")
 	}
 
-	if c.Limits.Default.Rate <= 0 {
-		return fmt.Errorf("default rate must be positive")
+	if err := validateLimit(c.Limits.Default); err != nil {
+		return fmt.Errorf("default limit: %w", err)
 	}
 
-	if c.Limits.Default.Window <= 0 {
-		return fmt.Errorf("default window must be positive")
-	}
-
-	validAlgorithms := map[string]bool{
-		"token_bucket":           true,
-		"sliding_window_log":     true,
-		"sliding_window_counter": true,
-		"fixed_window":           true,
-	}
-
-	if !validAlgorithms[c.Limits.Algorithm] {
+	if !validAlgorithm(c.Limits.Algorithm) {
 		return fmt.Errorf("invalid algorithm: %s", c.Limits.Algorithm)
 	}
 
-	return nil
+	return c.validateRules()
 }

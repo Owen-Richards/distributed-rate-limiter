@@ -15,7 +15,6 @@ import (
 
 	"github.com/Owen-Richards/distributed-rate-limiter/internal/api"
 	"github.com/Owen-Richards/distributed-rate-limiter/internal/config"
-	"github.com/Owen-Richards/distributed-rate-limiter/internal/limiter"
 	"github.com/Owen-Richards/distributed-rate-limiter/internal/storage"
 	pb "github.com/Owen-Richards/distributed-rate-limiter/proto"
 	"google.golang.org/grpc"
@@ -53,20 +52,10 @@ func main() {
 		store = redisStore
 	}
 
-	// Initialize rate limiter based on algorithm
-	var rl limiter.RateLimiter
-
-	switch cfg.Limits.Algorithm {
-	case "token_bucket":
-		rl = limiter.NewTokenBucket(store, cfg.Limits.Default)
-	case "sliding_window_log":
-		rl = limiter.NewSlidingWindowLog(store, cfg.Limits.Default)
-	case "sliding_window_counter":
-		rl = limiter.NewSlidingWindowCounter(store, cfg.Limits.Default)
-	case "fixed_window":
-		rl = limiter.NewFixedWindow(store, cfg.Limits.Default)
-	default:
-		log.Fatalf("Unknown algorithm: %s", cfg.Limits.Algorithm)
+	// Initialize the default limit and any per-key or pattern rules
+	rl, err := cfg.NewLimiter(store)
+	if err != nil {
+		log.Fatalf("Failed to create rate limiter: %v", err)
 	}
 
 	// Initialize metrics
