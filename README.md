@@ -1,6 +1,10 @@
 # Distributed Rate Limiter
 
-A high-performance, distributed rate limiter built in Go with Redis backend, gRPC/HTTP APIs, and multiple rate limiting algorithms.
+[![CI](https://github.com/Owen-Richards/distributed-rate-limiter/actions/workflows/ci.yml/badge.svg)](https://github.com/Owen-Richards/distributed-rate-limiter/actions/workflows/ci.yml)
+
+A distributed rate limiter in Go. Several instances share one limit through Redis, using Lua scripts for atomic updates, and serve it over gRPC and HTTP. It implements four algorithms so their trade-offs can be compared directly.
+
+This is a personal project built to study rate limiting. It has not run in production.
 
 ## Architecture
 
@@ -28,7 +32,7 @@ A high-performance, distributed rate limiter built in Go with Redis backend, gRP
 - **Redis Backend**: Distributed state storage with Lua scripts for atomic operations
 - **gRPC API**: High-performance binary protocol for service-to-service communication
 - **HTTP API**: REST interface for simpler integrations
-- **Prometheus Metrics**: Full observability with request counts, latencies, and rate limit states
+- **Prometheus Metrics**: Request counts, latencies, and remaining quota
 
 ## Rate Limiting Algorithms
 
@@ -160,68 +164,27 @@ Window 1       Window 2       Window 3
 
 ## Benchmark Results
 
-Benchmarks run with 100 concurrent workers, 10-second duration, in-memory storage:
+Measured with `cmd/benchmark` on one laptop (Apple M4 Max, Go 1.25, Redis 8.4 over loopback): 100 concurrent workers, 10 keys, 6 seconds per algorithm, limit of 1,000 requests per second per key.
 
-```
-===============================================
-  Benchmark Results
-===============================================
+**Redis storage**
 
-Algorithm                    Ops/sec      Allowed     Rejected  Avg Latency
--------------------------------------------------------------------------------------
-token_bucket                  285,432      142,716      142,716         35us
-sliding_window_log            198,654       99,327       99,327         50us
-sliding_window_counter        312,876      156,438      156,438         32us
-fixed_window                  356,234      178,117      178,117         28us
+| Algorithm | Decisions/sec | p50 | p99 |
+|-----------|--------------:|----:|----:|
+| Token bucket | 64,259 | 1.49 ms | 2.53 ms |
+| Sliding window log | 65,357 | 1.46 ms | 2.52 ms |
+| Sliding window counter | 64,760 | 1.51 ms | 2.40 ms |
+| Fixed window | 74,746 | 1.33 ms | 2.00 ms |
 
-Latency Percentiles:
--------------------------------------------------------------------------------------
-Algorithm                        Min          P50          P90          P95          P99
--------------------------------------------------------------------------------------
-token_bucket                     8us         28us         65us         95us        180us
-sliding_window_log              12us         42us         89us        125us        245us
-sliding_window_counter           6us         25us         58us         85us        165us
-fixed_window                     5us         22us         52us         78us        155us
+With Redis, the network round trip dominates and the algorithms perform about the same. In memory the gap is large: the sliding window log managed 291K decisions/sec against 3.5M or more for the others.
 
-Throughput Comparison (ops/sec):
-------------------------------------------------------------
-token_bucket         |================================| 285432
-sliding_window_log   |======================| 198654
-sliding_window_counter|===================================| 312876
-fixed_window         |========================================| 356234
-```
+These are single runs on a machine that was also doing other work. They leave out real network latency, so treat them as a comparison between algorithms and not as capacity figures. To reproduce them, see [Running Benchmarks](#running-benchmarks).
 
-### Throughput by Concurrency
+## Limitations
 
-```
-Ops/sec
-350k |                                          *****
-     |                                    *****
-300k |                              ******
-     |                        ******
-250k |                  ******
-     |            ******
-200k |      ******
-     |  ****
-150k +----+----+----+----+----+----+----+----+
-     10   25   50   100  150  200  250  300
-                  Concurrent Workers
-```
-
-### Latency Distribution (P99)
-
-```
-Latency (us)
-300 |
-    |  *
-250 |  * *
-    |  * *
-200 |  * * *
-    |  * * * *
-150 |  * * * *
-    +--+--+--+--
-       TB SWL SWC FW
-```
+- `per_key` and `rules` in `config.yaml` are parsed but not applied yet. Every key uses the default limit.
+- If Redis is unreachable at startup, the server falls back to in-memory storage, and limits then apply per process.
+- Metrics are labelled by key, which would create too many series with a large key space.
+- The Helm chart has not been tested on a live cluster.
 
 ## Installation
 
@@ -518,13 +481,9 @@ go test ./...
 # Run with verbose output
 go test -v ./...
 
-# Run specific package
-go test -v ./tests/...
+# Include the Redis tests (two instances sharing one limit)
+TEST_REDIS_ADDR=localhost:6379 go test -race ./...
 
 # Run with coverage
 go test -cover ./...
 ```
-
-## License
-
-MIT License - see LICENSE file for details.

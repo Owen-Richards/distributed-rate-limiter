@@ -43,34 +43,28 @@ func main() {
 		log.Fatalf("Invalid configuration: %v", err)
 	}
 
-	// Initialize storage
-	store, err := storage.NewRedisStorage(cfg.Redis)
+	// Initialize storage, falling back to memory when Redis is unreachable.
+	var store storage.Storage
+	redisStore, err := storage.NewRedisStorage(cfg.Redis)
 	if err != nil {
-		log.Printf("Warning: Redis connection failed, using in-memory storage: %v", err)
-		store = nil
-	}
-
-	var memStore storage.Storage
-	if store == nil {
-		memStore = storage.NewMemoryStorage()
+		log.Printf("Warning: Redis connection failed, using in-memory storage (limits are per-process): %v", err)
+		store = storage.NewMemoryStorage()
+	} else {
+		store = redisStore
 	}
 
 	// Initialize rate limiter based on algorithm
 	var rl limiter.RateLimiter
-	storageBackend := storage.Storage(store)
-	if storageBackend == nil {
-		storageBackend = memStore
-	}
 
 	switch cfg.Limits.Algorithm {
 	case "token_bucket":
-		rl = limiter.NewTokenBucket(storageBackend, cfg.Limits.Default)
+		rl = limiter.NewTokenBucket(store, cfg.Limits.Default)
 	case "sliding_window_log":
-		rl = limiter.NewSlidingWindowLog(storageBackend, cfg.Limits.Default)
+		rl = limiter.NewSlidingWindowLog(store, cfg.Limits.Default)
 	case "sliding_window_counter":
-		rl = limiter.NewSlidingWindowCounter(storageBackend, cfg.Limits.Default)
+		rl = limiter.NewSlidingWindowCounter(store, cfg.Limits.Default)
 	case "fixed_window":
-		rl = limiter.NewFixedWindow(storageBackend, cfg.Limits.Default)
+		rl = limiter.NewFixedWindow(store, cfg.Limits.Default)
 	default:
 		log.Fatalf("Unknown algorithm: %s", cfg.Limits.Algorithm)
 	}
@@ -157,13 +151,8 @@ func main() {
 	time.Sleep(time.Second)
 
 	// Cleanup
-	if store != nil {
-		store.Close()
-	}
-	if memStore != nil {
-		memStore.Close()
-	}
 	rl.Close()
+	store.Close()
 
 	log.Println("Server stopped")
 }

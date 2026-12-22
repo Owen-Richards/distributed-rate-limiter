@@ -15,10 +15,10 @@ import (
 type RedisStorage struct {
 	client *redis.Client
 	// Script hashes for evalsha
-	tokenBucketScript        string
-	slidingWindowLogScript   string
+	tokenBucketScript          string
+	slidingWindowLogScript     string
 	slidingWindowCounterScript string
-	fixedWindowScript        string
+	fixedWindowScript          string
 }
 
 // RedisConfig contains Redis connection configuration.
@@ -194,6 +194,11 @@ return {allowed, current_count}
 
 // NewRedisStorage creates a new Redis storage backend.
 func NewRedisStorage(config RedisConfig) (*RedisStorage, error) {
+	// A zero dial timeout would expire the connection check immediately.
+	if config.DialTimeout <= 0 {
+		config.DialTimeout = 5 * time.Second
+	}
+
 	client := redis.NewClient(&redis.Options{
 		Addr:         config.Addr,
 		Password:     config.Password,

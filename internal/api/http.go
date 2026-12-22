@@ -6,10 +6,9 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/Owen-Richards/distributed-rate-limiter/internal/limiter"
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
-	"github.com/Owen-Richards/distributed-rate-limiter/internal/limiter"
-	"github.com/prometheus/client_golang/prometheus/promhttp"
 )
 
 // HTTPServer provides an HTTP API for rate limiting.
@@ -42,7 +41,9 @@ func (s *HTTPServer) setupRoutes() {
 	s.router.Get("/ready", s.handleReady)
 
 	// Metrics endpoint
-	s.router.Handle("/metrics", promhttp.Handler())
+	if s.metrics != nil {
+		s.router.Handle("/metrics", s.metrics.Handler())
+	}
 
 	// Rate limit endpoints
 	s.router.Route("/v1", func(r chi.Router) {

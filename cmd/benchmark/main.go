@@ -17,20 +17,20 @@ import (
 )
 
 type benchmarkResult struct {
-	Algorithm       string
-	TotalRequests   int64
-	AllowedRequests int64
+	Algorithm        string
+	TotalRequests    int64
+	AllowedRequests  int64
 	RejectedRequests int64
-	Duration        time.Duration
-	OpsPerSecond    float64
-	Latencies       []time.Duration
-	P50             time.Duration
-	P90             time.Duration
-	P95             time.Duration
-	P99             time.Duration
-	AvgLatency      time.Duration
-	MinLatency      time.Duration
-	MaxLatency      time.Duration
+	Duration         time.Duration
+	OpsPerSecond     float64
+	Latencies        []time.Duration
+	P50              time.Duration
+	P90              time.Duration
+	P95              time.Duration
+	P99              time.Duration
+	AvgLatency       time.Duration
+	MinLatency       time.Duration
+	MaxLatency       time.Duration
 }
 
 func main() {

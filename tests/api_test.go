@@ -2,7 +2,6 @@ package tests
 
 import (
 	"bytes"
-	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -216,35 +215,6 @@ func TestStatusEndpoint(t *testing.T) {
 	remaining, ok := resp["remaining"].(float64)
 	require.True(t, ok)
 	assert.Equal(t, float64(7), remaining)
-}
-
-func TestGRPCServer(t *testing.T) {
-	store := storage.NewMemoryStorage()
-	defer store.Close()
-
-	cfg := limiter.Config{
-		Rate:      10,
-		Window:    time.Second,
-		BurstSize: 10,
-		KeyPrefix: "test:",
-	}
-
-	rl := limiter.NewTokenBucket(store, cfg)
-	defer rl.Close()
-
-	metrics := api.NewMetrics("test")
-	server := api.NewGRPCServer(rl, metrics)
-
-	ctx := context.Background()
-
-	t.Run("Allow", func(t *testing.T) {
-		// Note: This requires importing proto package
-		// For now, we test the HTTP layer which covers the same code paths
-	})
-
-	t.Run("server created successfully", func(t *testing.T) {
-		assert.NotNil(t, server)
-	})
 }
 
 func TestMetrics(t *testing.T) {

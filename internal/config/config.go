@@ -13,11 +13,11 @@ import (
 
 // Config is the main configuration structure.
 type Config struct {
-	Server  ServerConfig            `json:"server" yaml:"server"`
-	Redis   storage.RedisConfig     `json:"redis" yaml:"redis"`
-	Limits  LimitsConfig            `json:"limits" yaml:"limits"`
-	Metrics MetricsConfig           `json:"metrics" yaml:"metrics"`
-	Rules   []RuleConfig            `json:"rules" yaml:"rules"`
+	Server  ServerConfig        `json:"server" yaml:"server"`
+	Redis   storage.RedisConfig `json:"redis" yaml:"redis"`
+	Limits  LimitsConfig        `json:"limits" yaml:"limits"`
+	Metrics MetricsConfig       `json:"metrics" yaml:"metrics"`
+	Rules   []RuleConfig        `json:"rules" yaml:"rules"`
 }
 
 // ServerConfig contains server configuration.

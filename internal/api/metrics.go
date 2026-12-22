@@ -1,19 +1,22 @@
 package api
 
 import (
+	"net/http"
 	"time"
 
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/promauto"
+	"github.com/prometheus/client_golang/prometheus/promhttp"
 )
 
 // Metrics provides Prometheus metrics for the rate limiter.
 type Metrics struct {
-	requestsTotal    *prometheus.CounterVec
-	requestDuration  *prometheus.HistogramVec
-	allowedTotal     *prometheus.CounterVec
-	rejectedTotal    *prometheus.CounterVec
-	remainingGauge   *prometheus.GaugeVec
+	registry        *prometheus.Registry
+	requestsTotal   *prometheus.CounterVec
+	requestDuration *prometheus.HistogramVec
+	allowedTotal    *prometheus.CounterVec
+	rejectedTotal   *prometheus.CounterVec
+	remainingGauge  *prometheus.GaugeVec
 }
 
 // NewMetrics creates a new Metrics instance.
@@ -22,8 +25,13 @@ func NewMetrics(namespace string) *Metrics {
 		namespace = "ratelimiter"
 	}
 
+	// Each instance owns its registry so several servers can run in one process.
+	registry := prometheus.NewRegistry()
+	factory := promauto.With(registry)
+
 	m := &Metrics{
-		requestsTotal: promauto.NewCounterVec(
+		registry: registry,
+		requestsTotal: factory.NewCounterVec(
 			prometheus.CounterOpts{
 				Namespace: namespace,
 				Name:      "requests_total",
@@ -31,7 +39,7 @@ func NewMetrics(namespace string) *Metrics {
 			},
 			[]string{"key", "allowed"},
 		),
-		requestDuration: promauto.NewHistogramVec(
+		requestDuration: factory.NewHistogramVec(
 			prometheus.HistogramOpts{
 				Namespace: namespace,
 				Name:      "request_duration_seconds",
@@ -40,7 +48,7 @@ func NewMetrics(namespace string) *Metrics {
 			},
 			[]string{"key"},
 		),
-		allowedTotal: promauto.NewCounterVec(
+		allowedTotal: factory.NewCounterVec(
 			prometheus.CounterOpts{
 				Namespace: namespace,
 				Name:      "allowed_total",
@@ -48,7 +56,7 @@ func NewMetrics(namespace string) *Metrics {
 			},
 			[]string{"key"},
 		),
-		rejectedTotal: promauto.NewCounterVec(
+		rejectedTotal: factory.NewCounterVec(
 			prometheus.CounterOpts{
 				Namespace: namespace,
 				Name:      "rejected_total",
@@ -56,7 +64,7 @@ func NewMetrics(namespace string) *Metrics {
 			},
 			[]string{"key"},
 		),
-		remainingGauge: promauto.NewGaugeVec(
+		remainingGauge: factory.NewGaugeVec(
 			prometheus.GaugeOpts{
 				Namespace: namespace,
 				Name:      "remaining",
@@ -67,6 +75,11 @@ func NewMetrics(namespace string) *Metrics {
 	}
 
 	return m
+}
+
+// Handler serves this instance's metrics in the Prometheus exposition format.
+func (m *Metrics) Handler() http.Handler {
+	return promhttp.HandlerFor(m.registry, promhttp.HandlerOpts{})
 }
 
 // RecordRequest records a rate limit request.
